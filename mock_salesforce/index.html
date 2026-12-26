@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Lightning Experience | Opportunities</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: #f3f3f3; color: #181818; }
+    header { background: #0176d3; color: #fff; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 10px; }
+    .container { max-width: 960px; margin: 28px auto; padding: 0 16px; }
+    .card { background: #fff; border: 1px solid #dddbda; border-radius: 6px; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+    .login-box { max-width: 380px; margin: 64px auto; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: #444; }
+    input { width: 100%; padding: 8px 10px; border: 1px solid #c9c7c5; border-radius: 4px; margin-bottom: 14px; font-size: 14px; }
+    button.primary { background: #0176d3; color: #fff; border: none; padding: 8px 16px; border-radius: 4px; font-weight: 600; cursor: pointer; }
+    button.primary:hover { background: #014486; }
+    button.secondary { background: #fff; color: #0176d3; border: 1px solid #dddbda; padding: 6px 12px; border-radius: 4px; font-weight: 600; cursor: pointer; }
+    .hidden { display: none !important; }
+    .error-msg { color: #ba0517; font-size: 13px; margin-bottom: 10px; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e5e5e5; }
+    th { background: #fafaf9; font-size: 12px; text-transform: uppercase; color: #514f4d; }
+    /* Modal */
+    .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 50; }
+    .modal { background: #fff; width: 440px; border-radius: 6px; padding: 20px; position: relative; }
+    .modal h2 { margin-top: 0; font-size: 18px; border-bottom: 1px solid #e5e5e5; padding-bottom: 10px; }
+    /* Custom Lightning Combobox (NOT a native <select>!) */
+    .combobox-wrapper { position: relative; margin-bottom: 16px; }
+    .combobox-btn { width: 100%; text-align: left; padding: 8px 10px; border: 1px solid #c9c7c5; border-radius: 4px; background: #fff; cursor: pointer; display: flex; justify-content: space-between; font-size: 14px; }
+    .listbox { position: absolute; top: 100%; left: 0; right: 0; background: #fff; border: 1px solid #c9c7c5; border-radius: 4px; margin-top: 2px; box-shadow: 0 4px 10px rgba(0,0,0,0.12); z-index: 60; }
+    .option-item { padding: 8px 12px; cursor: pointer; font-size: 14px; }
+    .option-item:hover { background: #f3f2f2; }
+    /* Toast */
+    .toast-area { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 100; }
+    .slds-notify_toast { background: #2e844a; color: #fff; padding: 12px 22px; border-radius: 6px; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+  </style>
+</head>
+<body>
+  <div id="toast-container" class="toast-area"></div>
+
+  <!-- VIEW 1: LOGIN -->
+  <section id="login-view" class="card login-box">
+    <h1 style="font-size: 20px; margin-top: 0; color: #0176d3;">Salesforce Sandbox Login</h1>
+    <div id="login-error" role="alert" class="error-msg hidden">Please check your username and password.</div>
+    <form id="login-form">
+      <label id="lbl-user">Username</label>
+      <input type="email" aria-labelledby="lbl-user" required />
+
+      <label id="lbl-pass">Password</label>
+      <input type="password" aria-labelledby="lbl-pass" required />
+
+      <button type="submit" class="primary" style="width: 100%;">Log In to Sandbox</button>
+    </form>
+  </section>
+
+  <!-- VIEW 2: LIGHTNING APP -->
+  <section id="app-view" class="hidden">
+    <header>
+      <div class="brand">
+        <span>☁️ Sales Cloud — Lightning Experience</span>
+      </div>
+      <span id="logged-user" style="font-size: 13px;"></span>
+    </header>
+
+    <div class="container">
+      <!-- Real Web Component with Shadow DOM (simulating Salesforce LWC) -->
+      <c-pipeline-summary></c-pipeline-summary>
+
+      <div class="card" style="margin-top: 16px;">
+        <div class="toolbar">
+          <h2 style="margin: 0; font-size: 18px;">Opportunities</h2>
+          <button id="btn-new-opp" type="button" class="primary">New</button>
+        </div>
+
+        <table aria-label="Opportunities">
+          <thead>
+            <tr>
+              <th>Opportunity Name</th>
+              <th>Stage</th>
+              <th>Amount</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="opp-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODAL: NEW OPPORTUNITY -->
+  <div id="new-opp-backdrop" class="backdrop hidden">
+    <div role="dialog" aria-label="New Opportunity" class="modal">
+      <h2>New Opportunity</h2>
+      <form id="opp-form">
+        <label id="lbl-opp-name">Opportunity Name</label>
+        <input id="dynamic-opp-name" type="text" aria-labelledby="lbl-opp-name" required />
+
+        <label id="lbl-opp-amount">Amount</label>
+        <input id="dynamic-opp-amount" type="number" aria-labelledby="lbl-opp-amount" value="10000" required />
+
+        <!-- Simulating Salesforce <lightning-combobox> -->
+        <div class="combobox-wrapper">
+          <label id="lbl-stage">Stage</label>
+          <button
+            type="button"
+            id="stage-combobox"
+            class="combobox-btn"
+            role="combobox"
+            aria-labelledby="lbl-stage"
+            aria-expanded="false"
+          >
+            <span id="stage-value">Prospecting</span>
+            <span>▾</span>
+          </button>
+          <div id="stage-listbox" role="listbox" aria-label="Stage Options" class="listbox hidden">
+            <div role="option" class="option-item" data-value="Prospecting">Prospecting</div>
+            <div role="option" class="option-item" data-value="Qualification">Qualification</div>
+            <div role="option" class="option-item" data-value="Proposal">Proposal</div>
+            <div role="option" class="option-item" data-value="Closed Won">Closed Won</div>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;">
+          <button type="button" id="btn-cancel" class="secondary">Cancel</button>
+          <button type="submit" id="btn-save" class="primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // 1. Randomize input IDs on every page load just like Salesforce LWC (#input-492 -> #input-831)
+    const rand = () => Math.floor(100 + Math.random() * 900);
+    document.querySelectorAll('input').forEach((inp) => {
+      const dynamicId = `lwc-input-${rand()}`;
+      inp.id = dynamicId;
+    });
+
+    // 2. Define LWC-style Shadow DOM Web Component (<c-pipeline-summary>)
+    class PipelineSummary extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' });
+      }
+      update(opportunities) {
+        const totalCount = opportunities.length;
+        const closedWonSum = opportunities
+          .filter(o => o.stage === 'Closed Won')
+          .reduce((acc, o) => acc + Number(o.amount), 0);
+
+        this.shadowRoot.innerHTML = `
+          <style>
+            .summary-bar {
+              background: #fff;
+              border: 1px solid #dddbda;
+              border-left: 4px solid #0176d3;
+              border-radius: 6px;
+              padding: 14px 20px;
+              display: flex;
+              gap: 32px;
+            }
+            .metric-label { font-size: 12px; color: #514f4d; text-transform: uppercase; }
+            .metric-value { font-size: 20px; font-weight: 700; color: #032d60; margin-top: 2px; }
+          </style>
+          <div class="summary-bar">
+            <div>
+              <div class="metric-label">Total Deals</div>
+              <div class="metric-value total-deals-kpi">${totalCount}</div>
+            </div>
+            <div>
+              <div class="metric-label">Closed Won Revenue</div>
+              <div class="metric-value closed-won-kpi">$${closedWonSum.toLocaleString('en-US')}</div>
+            </div>
+          </div>
+        `;
+      }
+    }
+    customElements.define('c-pipeline-summary', PipelineSummary);
+
+    // 3. Initial State
+    const opportunities = [
+      { name: 'Acme Cloud Migration', stage: 'Qualification', amount: 25000 },
+      { name: 'Globex ERP Expansion', stage: 'Closed Won', amount: 50000 }
+    ];
+
+    const summaryEl = document.querySelector('c-pipeline-summary');
+    const tbody = document.getElementById('opp-tbody');
+    const toastContainer = document.getElementById('toast-container');
+
+    function showToast(message) {
+      toastContainer.innerHTML = '';
+      // Simulate Salesforce async server/UI toast latency (400ms)
+      setTimeout(() => {
+        const toast = document.createElement('div');
+        toast.setAttribute('role', 'status');
+        toast.className = 'slds-notify_toast';
+        toast.textContent = message;
+        toastContainer.appendChild(toast);
+      }, 400);
+    }
+
+    function renderTable() {
+      tbody.innerHTML = '';
+      opportunities.forEach((opp, idx) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="opp-name">${opp.name}</td>
+          <td class="opp-stage">${opp.stage}</td>
+          <td class="opp-amount">$${Number(opp.amount).toLocaleString('en-US')}</td>
+          <td>
+            ${opp.stage !== 'Closed Won'
+              ? `<button type="button" class="secondary mark-won-btn" data-idx="${idx}">Mark Won</button>`
+              : `<span style="color:#2e844a;font-weight:600;">✓ Won</span>`}
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll('.mark-won-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.dataset.idx);
+          opportunities[i].stage = 'Closed Won';
+          renderTable();
+          showToast(`Opportunity "${opportunities[i].name}" moved to Closed Won.`);
+        });
+      });
+
+      summaryEl.update(opportunities);
+    }
+
+    // 4. Login handler
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inputs = e.target.querySelectorAll('input');
+      const user = inputs[0].value.trim();
+      const pass = inputs[1].value;
+      if (user === 'qa.automator@empresa.sandbox' && pass === 'Lightning#2026') {
+        document.getElementById('login-view').classList.add('hidden');
+        document.getElementById('app-view').classList.remove('hidden');
+        document.getElementById('logged-user').textContent = user;
+        renderTable();
+      } else {
+        document.getElementById('login-error').classList.remove('hidden');
+      }
+    });
+
+    // 5. Modal & Custom Lightning Combobox logic
+    const backdrop = document.getElementById('new-opp-backdrop');
+    const stageCombobox = document.getElementById('stage-combobox');
+    const stageListbox = document.getElementById('stage-listbox');
+    const stageValueEl = document.getElementById('stage-value');
+    let selectedStage = 'Prospecting';
+
+    document.getElementById('btn-new-opp').addEventListener('click', () => {
+      selectedStage = 'Prospecting';
+      stageValueEl.textContent = selectedStage;
+      const formInputs = document.querySelectorAll('#opp-form input');
+      formInputs[0].value = '';
+      formInputs[1].value = '10000';
+      backdrop.classList.remove('hidden');
+    });
+
+    document.getElementById('btn-cancel').addEventListener('click', () => {
+      backdrop.classList.add('hidden');
+    });
+
+    stageCombobox.addEventListener('click', () => {
+      const expanded = stageCombobox.getAttribute('aria-expanded') === 'true';
+      stageCombobox.setAttribute('aria-expanded', String(!expanded));
+      stageListbox.classList.toggle('hidden');
+    });
+
+    stageListbox.querySelectorAll('[role="option"]').forEach((opt) => {
+      opt.addEventListener('click', () => {
+        selectedStage = opt.dataset.value;
+        stageValueEl.textContent = selectedStage;
+        stageCombobox.setAttribute('aria-expanded', 'false');
+        stageListbox.classList.add('hidden');
+      });
+    });
+
+    document.getElementById('opp-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const formInputs = e.target.querySelectorAll('input');
+      const name = formInputs[0].value.trim();
+      const amount = Number(formInputs[1].value);
+      const saveBtn = document.getElementById('btn-save');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+
+      // Simulate Salesforce backend save latency (300ms)
+      setTimeout(() => {
+        opportunities.push({ name, stage: selectedStage, amount });
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save';
+        backdrop.classList.add('hidden');
+        renderTable();
+        showToast(`Opportunity "${name}" was created.`);
+      }, 300);
+    });
+  </script>
+</body>
+</html>

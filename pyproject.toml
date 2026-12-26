@@ -1,0 +1,7 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v --tb=short"
+markers = [
+    "smoke: fluxos criticos rapidos de validacao de ambiente",
+    "challenge: desafios praticos de aquecimento para segunda-feira",
+]
